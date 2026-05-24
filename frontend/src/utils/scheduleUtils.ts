@@ -54,7 +54,7 @@ export function getAvailableSlotsForDay(
   timeSlotPreferences?: TimeSlotPreference[],
 ): Array<{ start: string; end: string }> {
   const dayEndMinutes = 24 * 60
-  const dateTodos = getTodosForDate(todos, date).filter((t) => t.startTime && t.endTime && !t.isGhost)
+  const dateTodos = getTodosForDate(todos, date).filter((t) => t.startTime && t.endTime)
   const intervals = dateTodos
     .map((t) => ({ start: timeToMinutes(t.startTime!), end: timeToMinutes(t.endTime!) }))
     .sort((a, b) => a.start - b.start)

@@ -20,13 +20,11 @@ import Header from '@/components/layout/Header'
 import { PlannerTour } from '@/components/onboarding/PlannerTour'
 import BottomNav from '@/components/layout/BottomNav'
 import MobileCalendarTodoSwitcher from '@/components/layout/MobileCalendarTodoSwitcher'
-import MagicBar from '@/components/layout/MagicBar'
 import CalendarGrid from '@/components/calendar/CalendarGrid'
 import DayDetailPanel from '@/components/calendar/DayDetailPanel'
 import DayDetailBottomSheet from '@/components/calendar/DayDetailBottomSheet'
 import { TopTimeline } from '@/components/calendar/TopTimeline'
 import { VerticalTimeline } from '@/components/calendar/VerticalTimeline'
-import { ImportTimetableModal } from '@/components/calendar/ImportTimetableModal'
 import MobileSettingsPage from '@/components/layout/MobileSettingsPage'
 import { FocusModeView } from '@/components/calendar/FocusModeView'
 import { cn } from '@/utils/cn'
@@ -34,7 +32,6 @@ import { ChevronRight, ListTodo } from 'lucide-react'
 import { formatDate } from '@/utils/dateUtils'
 import { useCalendarStore } from '@/stores/calendarStore'
 import { getSchedules, createSchedule, deleteSchedule, deleteAllSchedules } from '@/services/scheduleService'
-import { useApiKeyStore } from '@/stores/apiKeyStore'
 import { useToastStore } from '@/stores/toastStore'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -43,7 +40,6 @@ import { hapticLight } from '@/utils/haptic'
 
 export default function MainPage() {
   const [isLoadingSchedules, setIsLoadingSchedules] = useState(true)
-  const [showImportTimetable, setShowImportTimetable] = useState(false)
   const [isWeekStripExpanded, setIsWeekStripExpanded] = useState(false)
   const [openDaySheet, setOpenDaySheet] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -53,7 +49,6 @@ export default function MainPage() {
   /** PC 월간 뷰: 할일 목록 사이드바 펼침 여부. 접으면 캘린더 중앙 정렬, 펼치면 캘린더가 좌측으로 밀림 */
   const [pcTodoSidebarOpen, setPcTodoSidebarOpen] = useState(true)
   const skipNextScrollToTimeRef = useRef(false)
-  const magicBarRef = useRef<{ focus: () => void } | null>(null)
   const calendarScrollRef = useRef<HTMLDivElement>(null)
   const calendarSlideContainerRef = useRef<HTMLDivElement>(null)
   const calendarTouchStartX = useRef(0)
@@ -61,7 +56,6 @@ export default function MainPage() {
   const isMobile = useIsMobile()
   const { setTodos, viewMode, setViewMode, selectedDate, currentMonth, setCurrentMonth, copyTodosFromPreviousDay, addTodos, getTodosByDate, deleteTodo, addTodo, clearAllTodos, clearTodosInMonth, todos, setSelectionDimmed } = useCalendarStore()
   const { addToast } = useToastStore()
-  const loadApiKeyForCurrentUser = useApiKeyStore((s) => s.loadApiKeyForCurrentUser)
   const [showResetDayConfirm, setShowResetDayConfirm] = useState(false)
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false)
   const [showClearMonthConfirm, setShowClearMonthConfirm] = useState(false)
@@ -90,11 +84,10 @@ export default function MainPage() {
     return () => setSelectionDimmed(false)
   }, [showResetDayConfirm, showClearAllConfirm, showClearMonthConfirm, setSelectionDimmed])
 
-  // 플래너 진입 시 localStorage에서 일정·API 키 로드
+  // 플래너 진입 시 localStorage에서 일정 로드
   useEffect(() => {
     const init = async () => {
       try {
-        loadApiKeyForCurrentUser()
         const schedules = await getSchedules().catch(() => [])
         setTodos(schedules)
       } finally {
@@ -102,7 +95,7 @@ export default function MainPage() {
       }
     }
     init()
-  }, [setTodos, loadApiKeyForCurrentUser])
+  }, [setTodos])
 
   /** 메인 앱 레이아웃: 문서(body) 스크롤 방지 — 스크롤은 캘린더/타임라인 내부만 */
   useEffect(() => {
@@ -434,7 +427,6 @@ export default function MainPage() {
   return (
     <div className="h-screen min-h-0 flex flex-col overflow-hidden theme-transition bg-theme text-theme">
       <Header
-        onOpenImportTimetable={() => setShowImportTimetable(true)}
         onSwitchToWeekView={() => { skipNextScrollToTimeRef.current = true }}
         weekStripExpanded={viewMode === 'week' ? isWeekStripExpanded : undefined}
         onToggleWeekStrip={viewMode === 'week' ? () => setIsWeekStripExpanded((v) => !v) : undefined}
@@ -449,15 +441,10 @@ export default function MainPage() {
         todosOnSelectedDayCount={getTodosByDate(formatDate(selectedDate)).length}
       />
 
-      {/* 콘텐츠 영역: 월간일 때 [매직바+캘린더 | 우측 일정 패널]. 모바일 시 하단 메뉴바 높이만큼 패딩 */}
+      {/* 콘텐츠 영역: 월간일 때 [캘린더 | 우측 일정 패널]. 모바일 시 하단 메뉴바 높이만큼 패딩 */}
       <div className={cn('flex-1 flex min-h-0 overflow-hidden theme-transition bg-theme relative', isMobile && 'pb-bottom-nav')}>
         <div className="flex-1 min-w-0 flex flex-col overflow-hidden theme-transition bg-theme relative">
-          {/* 매직 바: PC·모바일 동일하게 헤더 바로 아랫줄에 상시 표시 */}
-          <div className="shrink-0 theme-transition bg-theme border-b border-theme">
-            <MagicBar ref={magicBarRef} />
-          </div>
-
-          {/* 주간 모드: 매직바 바로 밑에 주간 날짜 strip (헤더에서 2월 2026 클릭 시 펼침/접힘) */}
+          {/* 주간 모드: 헤더 바로 밑에 주간 날짜 strip (헤더에서 2월 2026 클릭 시 펼침/접힘) */}
           {viewMode === 'week' && (
             <div
               className="shrink-0 overflow-hidden border-b border-theme theme-transition"
@@ -687,18 +674,9 @@ export default function MainPage() {
             setOpenAddModalFromFab(true)
           }}
           onOpenSettings={() => setMobileSettingsPageOpen(true)}
-          onOpenImportTimetable={() => setShowImportTimetable(true)}
           onCopyPreviousDay={handleCopyPreviousDay}
           onResetDayConfirm={() => setShowResetDayConfirm(true)}
           onClearMonthConfirm={() => setShowClearMonthConfirm(true)}
-        />
-      )}
-
-      {/* 시간표 이미지 임포트 모달 */}
-      {showImportTimetable && (
-        <ImportTimetableModal
-          isOpen={showImportTimetable}
-          onClose={() => setShowImportTimetable(false)}
         />
       )}
 

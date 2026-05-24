@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { ChevronLeft, Settings } from 'lucide-react'
 import { TimeSlotSettings } from '@/components/settings/TimeSlotSettings'
-import { ApiKeySettings } from '@/components/settings/ApiKeySettings'
 import { ScheduleDataSettings } from '@/components/settings/ScheduleDataSettings'
 
 interface MobileSettingsPageProps {
@@ -52,8 +51,6 @@ export default function MobileSettingsPage({ onClose }: MobileSettingsPageProps)
       >
         <div className="p-3 pb-4 space-y-4 max-w-2xl mx-auto min-w-0 w-full box-border settings-modal-flat">
           <TimeSlotSettings defaultTimeSlotsExpanded={false} compact />
-
-          <ApiKeySettings compact />
 
           <ScheduleDataSettings compact />
         </div>

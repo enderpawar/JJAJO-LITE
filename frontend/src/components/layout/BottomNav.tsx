@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, ListTodo, Plus, Settings, Target, Copy, CalendarDays, RotateCcw, Trash2, X } from 'lucide-react'
+import { Calendar, ListTodo, Plus, Settings, Target, Copy, RotateCcw, Trash2, X } from 'lucide-react'
 import { useCalendarStore } from '@/stores/calendarStore'
 import { cn } from '@/utils/cn'
 import { hapticLight, hapticSuccess } from '@/utils/haptic'
@@ -13,7 +13,6 @@ interface BottomNavProps {
   onAddSchedule?: () => void
   onOpenSettings?: () => void
   /** 롱프레스 원형 메뉴용 */
-  onOpenImportTimetable?: () => void
   onCopyPreviousDay?: () => void
   onResetDayConfirm?: () => void
   /** 롱프레스: 헤더 currentMonth 기준 해당 월 일정만 비우기 */
@@ -31,7 +30,6 @@ export default function BottomNav({
   onSwitchToWeekView,
   onAddSchedule,
   onOpenSettings,
-  onOpenImportTimetable,
   onCopyPreviousDay,
   onResetDayConfirm,
   onClearMonthConfirm,
@@ -111,7 +109,7 @@ export default function BottomNav({
     onOpenSettings?.()
   }
 
-  /** 롱프레스 시 + 버튼 기준 5방향: UX 친화적인 30° 간격 (30°, 60°, 90°, 120°, 150°) */
+  /** 롱프레스 시 + 버튼 기준 4방향: 40° 간격 (30°, 70°, 110°, 150°) */
   const radialActions: {
     id: string
     label: string
@@ -121,9 +119,8 @@ export default function BottomNav({
     handler: () => void
   }[] = [
     { id: 'copyPrev', label: '어제 일정 가져오기', shortLabel: '어제 가져오기', icon: Copy, angleDeg: 30, handler: () => onCopyPreviousDay?.() },
-    { id: 'importTimetable', label: '시간표 불러오기', shortLabel: '시간표 불러오기', icon: CalendarDays, angleDeg: 60, handler: () => onOpenImportTimetable?.() },
-    { id: 'add', label: '새 일정 추가', shortLabel: '새 일정', icon: Plus, angleDeg: 90, handler: () => onAddSchedule?.() },
-    { id: 'resetDay', label: '이 날 일정 비우기', shortLabel: '이 날 비우기', icon: RotateCcw, angleDeg: 120, handler: () => onResetDayConfirm?.() },
+    { id: 'add', label: '새 일정 추가', shortLabel: '새 일정', icon: Plus, angleDeg: 70, handler: () => onAddSchedule?.() },
+    { id: 'resetDay', label: '이 날 일정 비우기', shortLabel: '이 날 비우기', icon: RotateCcw, angleDeg: 110, handler: () => onResetDayConfirm?.() },
     { id: 'clearMonth', label: '월간 일정 비우기', shortLabel: '월간 비우기', icon: Trash2, angleDeg: 150, handler: () => onClearMonthConfirm?.() },
   ]
 

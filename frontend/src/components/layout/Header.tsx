@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { Menu } from '@headlessui/react'
-import { Settings, X, Copy, CalendarDays, RotateCcw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreVertical, Moon, Sun, Trash2, HelpCircle } from 'lucide-react'
+import { Settings, X, Copy, RotateCcw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreVertical, Moon, Sun, Trash2, HelpCircle } from 'lucide-react'
 import { useCalendarStore } from '@/stores/calendarStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useTourStore } from '@/stores/tourStore'
 import { TimeSlotSettings } from '@/components/settings/TimeSlotSettings'
-import { ApiKeySettings } from '@/components/settings/ApiKeySettings'
 import { ScheduleDataSettings } from '@/components/settings/ScheduleDataSettings'
 import { createSchedule, deleteSchedule, deleteAllSchedules } from '@/services/scheduleService'
 import { useToastStore } from '@/stores/toastStore'
@@ -16,7 +15,6 @@ import { ConfirmModal } from '@/components/ConfirmModal'
 import { cn } from '@/utils/cn'
 
 interface HeaderProps {
-  onOpenImportTimetable?: () => void
   onSwitchToWeekView?: () => void
   weekStripExpanded?: boolean
   onToggleWeekStrip?: () => void
@@ -33,7 +31,6 @@ interface HeaderProps {
 }
 
 export default function Header({
-  onOpenImportTimetable,
   onSwitchToWeekView,
   weekStripExpanded,
   onToggleWeekStrip,
@@ -47,7 +44,7 @@ export default function Header({
   isClearingAll: isClearingAllProp,
   todosOnSelectedDayCount = 0,
 }: HeaderProps) {
-  const { selectedDate, setSelectedDate, isBulkSavingTimetable, getTodosByDate, viewMode, setViewMode, currentMonth, setCurrentMonth, todos, copyTodosFromPreviousDay, addTodos, deleteTodo, addTodo, clearAllTodos } = useCalendarStore()
+  const { selectedDate, setSelectedDate, getTodosByDate, viewMode, setViewMode, currentMonth, setCurrentMonth, todos, copyTodosFromPreviousDay, addTodos, deleteTodo, addTodo, clearAllTodos } = useCalendarStore()
   const { addToast } = useToastStore()
   const { theme, toggleTheme, initTheme } = useSettingsStore()
   const startTour = useTourStore((s) => s.startTour)
@@ -400,25 +397,6 @@ className="btn-icon-tap w-8 h-8 sm:w-9 sm:h-9 rounded-neu flex items-center just
                       </button>
                     )}
                   </Menu.Item>
-                  {onOpenImportTimetable && (
-                    <Menu.Item>
-                      {({ active }) => (
-                        <button
-                          type="button"
-                          onClick={onOpenImportTimetable}
-                          className={cn(
-                            'w-full flex items-center gap-2 rounded-tool px-3 py-2 text-sm font-medium btn-ghost-tap',
-                            active ? 'bg-[var(--hover-bg)]' : '',
-                            'text-[var(--text-main)]'
-                          )}
-                          title="시간표 이미지로 불러오기"
-                        >
-                          <CalendarDays className="w-4 h-4 flex-shrink-0" />
-                          시간표 불러오기
-                        </button>
-                      )}
-                    </Menu.Item>
-                  )}
                   <p className="px-2.5 pt-2.5 pb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">정리</p>
                   <Menu.Item>
                     {({ active }) => (
@@ -500,18 +478,6 @@ className="btn-icon-tap w-8 h-8 sm:w-9 sm:h-9 rounded-neu flex items-center just
       <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-full justify-center pointer-events-none" data-tour="date-picker-pc">
         <div className="pointer-events-auto">{datePickerBlock}</div>
       </div>
-      {/* 시간표 대량 저장 백그라운드 인디케이터 */}
-      {isBulkSavingTimetable && (
-        <div className="w-full bg-primary-500/8" style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
-          <div className="max-w-screen-2xl mx-auto px-3 sm:px-4 md:px-6 py-1.5 flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-primary-400 animate-pulse" />
-            <p className="text-xs text-theme-muted">
-              시간표를 학기 전체에 적용하는 중이에요… 잠시 후 모든 일정이 안정적으로 저장됩니다.
-            </p>
-          </div>
-        </div>
-      )}
-      
       {/* 설정 모달 - Notion 스타일 */}
       {isSettingsOpen && (
         <div
@@ -542,9 +508,6 @@ className="btn-icon-tap w-8 h-8 sm:w-9 sm:h-9 rounded-neu flex items-center just
 
             <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-8 bg-theme-card theme-transition settings-modal-flat">
               <TimeSlotSettings />
-              <div className="pt-6 border-t border-theme">
-                <ApiKeySettings />
-              </div>
               <ScheduleDataSettings />
             </div>
           </div>

@@ -59,7 +59,6 @@ export default function AuthPage() {
           <div className="mt-2 p-4 rounded-neu text-sm text-theme-muted bg-theme-card/60 border border-theme">
             <p className="mb-1 text-theme">
               모든 일정은 이 브라우저의 <strong className="text-theme">localStorage</strong>에 저장됩니다.
-              설정에서 Gemini API 키를 입력하면 AI 기능(매직바·짜조 플래너·시간표 OCR)이 활성화됩니다.
             </p>
           </div>
         </div>

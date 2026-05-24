@@ -14,16 +14,16 @@ function useIsMobile() {
 //
 // 캘린더(월간) 섹션 → 뷰 전환 → 할일(주간) 섹션 순서로 안내
 //
-// PC  : header-logo → date-picker → view-toggle → magic-bar → calendar-grid → day-panel
+// PC  : header-logo → date-picker → view-toggle → calendar-grid → day-panel
 //       ── (week 전환) ──> timeline → settings-btn
-//       타임라인 스텝 시작 index = 6
+//       타임라인 스텝 시작 index = 5
 //
-// 모바일: header-logo → date-picker → magic-bar → calendar-grid
+// 모바일: header-logo → date-picker → calendar-grid
 //         ── (week 전환) ──> timeline → bottom-nav-fab
-//         타임라인 스텝 시작 index = 4
+//         타임라인 스텝 시작 index = 3
 
-const TIMELINE_STEP_INDEX_PC = 6
-const TIMELINE_STEP_INDEX_MOBILE = 4
+const TIMELINE_STEP_INDEX_PC = 5
+const TIMELINE_STEP_INDEX_MOBILE = 3
 
 function buildSteps(isMobile: boolean): Step[] {
   // ── 공통 캘린더 섹션 ──────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ function buildSteps(isMobile: boolean): Step[] {
     target: '[data-tour="header-logo"]',
     title: '짜조에 오신 것을 환영해요! 👋',
     content: (
-      <p>짜조는 AI가 일정을 자동으로 배치해주는 스마트 플래너예요.<br />
+      <p>짜조는 가볍게 쓰는 일정 관리 플래너예요.<br />
       먼저 <strong>캘린더</strong> 기능부터 살펴볼게요.</p>
     ),
     placement: 'bottom',
@@ -42,23 +42,6 @@ function buildSteps(isMobile: boolean): Step[] {
     target: isMobile ? '[data-tour="date-picker-mobile"]' : '[data-tour="date-picker-pc"]',
     title: '📆 날짜 이동',
     content: '화살표로 이전/다음 달(또는 날)을 이동해요. 모바일에서는 캘린더를 좌우로 스와이프해도 돼요.',
-    placement: 'bottom',
-    disableBeacon: true,
-  }
-
-  const magicBar: Step = {
-    target: '[data-tour="magic-bar"]',
-    title: '✨ AI 매직바',
-    content: (
-      <div>
-        <p>자연어로 일정을 바로 추가하는 핵심 기능이에요.</p>
-        <ul style={{ marginTop: 8, paddingLeft: 0, listStyle: 'none', lineHeight: 1.7 }}>
-          <li>• <strong>일반 모드</strong>: "내일 오후 3시 회의"</li>
-          <li>• <strong>짜조 모드 🪄</strong>: "알고리즘 3시간, 백엔드 2시간"<br />
-            → AI가 시간대를 자동 배치</li>
-        </ul>
-      </div>
-    ),
     placement: 'bottom',
     disableBeacon: true,
   }
@@ -120,7 +103,7 @@ function buildSteps(isMobile: boolean): Step[] {
   const settingsBtn: Step = {
     target: '[data-tour="settings-btn"]',
     title: '⚙️ 설정',
-    content: 'Gemini API 키 입력, 시간대 설정, 테마 변경 등을 여기서 할 수 있어요. API 키를 넣으면 AI 기능이 더욱 강력해져요!',
+    content: '시간대 설정, 테마 변경, 일정 데이터 관리 등을 여기서 할 수 있어요.',
     placement: 'bottom-end',
     disableBeacon: true,
   }
@@ -135,12 +118,12 @@ function buildSteps(isMobile: boolean): Step[] {
   }
 
   if (isMobile) {
-    // 0~3: 캘린더, 4~5: 할일
-    return [calendarIntro, datePicker, magicBar, calendarGrid, timeline, fab]
+    // 0~2: 캘린더, 3~4: 할일
+    return [calendarIntro, datePicker, calendarGrid, timeline, fab]
   }
 
-  // 0~5: 캘린더, 6~7: 할일
-  return [calendarIntro, datePicker, viewToggle, magicBar, calendarGrid, dayPanel, timeline, settingsBtn]
+  // 0~4: 캘린더, 5~6: 할일
+  return [calendarIntro, datePicker, viewToggle, calendarGrid, dayPanel, timeline, settingsBtn]
 }
 
 // ─── 컴포넌트 ─────────────────────────────────────────────────────────────────
