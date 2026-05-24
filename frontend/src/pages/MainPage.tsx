@@ -1,5 +1,4 @@
 import { useEffect, useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 /** 768: 기존. 1025로 올려 iPad/태블릿(~1024px)에서 캘린더 중앙 정렬(모바일 레이아웃) 사용 */
 const MOBILE_BREAKPOINT = 1025
@@ -34,7 +33,6 @@ import { cn } from '@/utils/cn'
 import { ChevronRight, ListTodo } from 'lucide-react'
 import { formatDate } from '@/utils/dateUtils'
 import { useCalendarStore } from '@/stores/calendarStore'
-import { checkAuth } from '@/services/authService'
 import { getSchedules, createSchedule, deleteSchedule, deleteAllSchedules } from '@/services/scheduleService'
 import { useApiKeyStore } from '@/stores/apiKeyStore'
 import { useToastStore } from '@/stores/toastStore'
@@ -44,8 +42,7 @@ import { ConfirmModal } from '@/components/ConfirmModal'
 import { hapticLight } from '@/utils/haptic'
 
 export default function MainPage() {
-  const navigate = useNavigate()
-  const [checkingAuth, setCheckingAuth] = useState(true)
+  const [isLoadingSchedules, setIsLoadingSchedules] = useState(true)
   const [showImportTimetable, setShowImportTimetable] = useState(false)
   const [isWeekStripExpanded, setIsWeekStripExpanded] = useState(false)
   const [openDaySheet, setOpenDaySheet] = useState(false)
@@ -93,27 +90,19 @@ export default function MainPage() {
     return () => setSelectionDimmed(false)
   }, [showResetDayConfirm, showClearAllConfirm, showClearMonthConfirm, setSelectionDimmed])
 
-  // 플래너 진입 시 인증 확인 + 회원별 일정 로드
+  // 플래너 진입 시 localStorage에서 일정·API 키 로드
   useEffect(() => {
     const init = async () => {
       try {
-        await checkAuth()
-        // 인증 후 userId가 설정되면, 해당 계정에 대한 Gemini API 키를 localStorage에서 불러온다
         loadApiKeyForCurrentUser()
         const schedules = await getSchedules().catch(() => [])
         setTodos(schedules)
-      } catch (err) {
-        if (err instanceof TypeError && (err.message === 'Failed to fetch' || err.message.includes('fetch'))) {
-          console.warn('백엔드에 연결할 수 없습니다. 백엔드를 실행한 뒤 새로고침하세요. (예: 포트 8080)')
-        } else {
-          navigate('/', { replace: true })
-        }
       } finally {
-        setCheckingAuth(false)
+        setIsLoadingSchedules(false)
       }
     }
     init()
-  }, [navigate, setTodos, loadApiKeyForCurrentUser])
+  }, [setTodos, loadApiKeyForCurrentUser])
 
   /** 메인 앱 레이아웃: 문서(body) 스크롤 방지 — 스크롤은 캘린더/타임라인 내부만 */
   useEffect(() => {
@@ -434,10 +423,10 @@ export default function MainPage() {
     }
   }
 
-  if (checkingAuth) {
+  if (isLoadingSchedules) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 theme-transition bg-theme text-theme">
-        <p className="text-sm text-theme-muted">로그인 상태를 확인하고 있어요...</p>
+        <p className="text-sm text-theme-muted">일정을 불러오는 중이에요...</p>
       </div>
     )
   }

@@ -1,13 +1,37 @@
-import { getApiBase, apiRequest } from '@/utils/api'
-import { sendDebugIngest } from '@/utils/debugIngest'
 import type { Todo } from '@/types/calendar'
 
-function getSchedulesApiBase(): string {
-  const base = getApiBase()
-  return base ? `${base}/api/v1/schedules` : '/api/v1/schedules'
+const STORAGE_KEY = 'jjajo:schedules:v1'
+
+function readAll(): Todo[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((item: unknown) => scheduleFromApi(item as Record<string, unknown>))
+  } catch {
+    return []
+  }
 }
 
-/** API 일정 응답 → Todo 타입 정규화 */
+function writeAll(todos: Todo[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(todos))
+  } catch {
+    // localStorage 용량 초과/사파리 시크릿 등은 그냥 무시 (UI 상태는 zustand에 살아 있음)
+  }
+}
+
+function newId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
+  }
+  return `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/** 저장 데이터 → Todo 타입 정규화 (백엔드 응답을 받던 시절의 시그니처 유지) */
 export function scheduleFromApi(item: Record<string, unknown>): Todo {
   const status = String(item.status ?? 'pending').toLowerCase().replace(/-/g, '_') as Todo['status']
   const priority = String(item.priority ?? 'medium').toLowerCase() as Todo['priority']
@@ -28,75 +52,63 @@ export function scheduleFromApi(item: Record<string, unknown>): Todo {
   }
 }
 
-/** 현재 사용자 일정 목록 조회 */
+/** 저장된 일정 목록 조회 (localStorage) */
 export async function getSchedules(): Promise<Todo[]> {
-  const data = await apiRequest<unknown>(getSchedulesApiBase())
-  const list = Array.isArray(data) ? data : []
-  return list.map((item: Record<string, unknown>) => scheduleFromApi(item))
+  return readAll()
 }
 
-/** 일정 생성 (원격 DB 저장). id는 서버에서 부여됨. */
+/** 일정 생성 — id/createdAt/updatedAt은 클라이언트가 부여 */
 export async function createSchedule(
   todo: Pick<Todo, 'title' | 'description' | 'date' | 'endDate' | 'startTime' | 'endTime' | 'status' | 'priority' | 'createdBy'>
 ): Promise<Todo> {
-  const schedulesUrl = getSchedulesApiBase()
-  sendDebugIngest({
-    location: 'scheduleService.ts:createSchedule',
-    message: 'createSchedule entry',
-    data: { schedulesUrl, hasCredentials: true },
-    timestamp: Date.now(),
-    sessionId: 'debug-session',
-    hypothesisId: 'A',
-  })
-  const body: Record<string, unknown> = {
+  const now = new Date().toISOString()
+  const created: Todo = {
+    id: newId(),
     title: todo.title,
-    description: todo.description ?? '',
+    description: todo.description ?? undefined,
     date: todo.date,
-    startTime: todo.startTime ?? '',
-    endTime: todo.endTime ?? '',
+    endDate: todo.endDate && todo.endDate.trim() !== '' && todo.endDate !== todo.date ? todo.endDate : undefined,
+    startTime: todo.startTime || undefined,
+    endTime: todo.endTime || undefined,
     status: todo.status ?? 'pending',
     priority: todo.priority ?? 'medium',
     createdBy: todo.createdBy ?? 'user',
+    createdAt: now,
+    updatedAt: now,
   }
-  if (todo.endDate != null && todo.endDate.trim() !== '') {
-    body.endDate = todo.endDate
-  }
-  const item = await apiRequest<Record<string, unknown>>(schedulesUrl, {
-    method: 'POST',
-    body,
-  })
-  sendDebugIngest({
-    location: 'scheduleService.ts:createSchedule',
-    message: 'createSchedule response',
-    data: { success: true },
-    timestamp: Date.now(),
-    sessionId: 'debug-session',
-    hypothesisId: 'A',
-  })
-  return scheduleFromApi(item)
+  const all = readAll()
+  all.push(created)
+  writeAll(all)
+  return created
 }
 
 /** 일정 수정 */
-export async function updateSchedule(id: string, updates: Partial<Pick<Todo, 'title' | 'description' | 'date' | 'endDate' | 'startTime' | 'endTime' | 'status' | 'priority'>>): Promise<Todo> {
-  const item = await apiRequest<Record<string, unknown>>(`${getSchedulesApiBase()}/${id}`, {
-    method: 'PUT',
-    body: updates,
-  })
-  return scheduleFromApi(item)
+export async function updateSchedule(
+  id: string,
+  updates: Partial<Pick<Todo, 'title' | 'description' | 'date' | 'endDate' | 'startTime' | 'endTime' | 'status' | 'priority'>>
+): Promise<Todo> {
+  const all = readAll()
+  const idx = all.findIndex((t) => t.id === id)
+  if (idx < 0) {
+    throw new Error('일정을 찾을 수 없어요.')
+  }
+  const merged: Todo = {
+    ...all[idx],
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  }
+  all[idx] = merged
+  writeAll(all)
+  return merged
 }
 
 /** 일정 삭제 */
 export async function deleteSchedule(id: string): Promise<void> {
-  await apiRequest<void>(`${getSchedulesApiBase()}/${id}`, {
-    method: 'DELETE',
-    parseJson: false,
-  })
+  const all = readAll()
+  writeAll(all.filter((t) => t.id !== id))
 }
 
-/** 현재 사용자 일정 전체 삭제 (서버 DB 반영) */
+/** 일정 전체 삭제 */
 export async function deleteAllSchedules(): Promise<void> {
-  await apiRequest<void>(getSchedulesApiBase(), {
-    method: 'DELETE',
-    parseJson: false,
-  })
+  writeAll([])
 }

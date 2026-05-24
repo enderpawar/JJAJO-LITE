@@ -1,31 +1,17 @@
-import { getApiBase } from '@/utils/api'
-import type { ApiKeyValidationRequest, ApiKeyValidationResponse } from '@/types/api'
-
-function getApikeyValidateUrl(): string {
-  const base = getApiBase()
-  return base ? `${base}/api/v1/apikey/validate` : '/api/v1/apikey/validate'
-}
+import type { ApiKeyValidationResponse } from '@/types/api'
+import { validateGeminiApiKey } from '@/utils/geminiClient'
 
 /**
  * API 키 유효성 검증 서비스
+ * - 정적 배포 환경에서는 브라우저에서 Gemini API(GET /models)를 직접 호출해 키를 검증한다.
  */
 export const apiKeyService = {
-  /**
-   * Gemini API 키의 유효성을 검증합니다
-   */
   async validateApiKey(apiKey: string): Promise<ApiKeyValidationResponse> {
-    const response = await fetch(getApikeyValidateUrl(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ apiKey } as ApiKeyValidationRequest),
-    })
-
-    if (!response.ok) {
-      throw new Error(`API 호출 실패: ${response.status}`)
+    const result = await validateGeminiApiKey(apiKey)
+    return {
+      valid: result.valid,
+      message: result.message,
+      modelInfo: result.valid ? result.message : undefined,
     }
-
-    return response.json()
   },
 }

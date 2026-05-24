@@ -13,13 +13,18 @@ interface UserStore {
 }
 
 /**
- * 로그인한 사용자 정보 전역 상태 관리
- *
- * - /api/me 응답(userId, email 등)을 저장
- * - Gemini API 키 등 "계정별" 설정에서 userId를 사용하기 위함
+ * 정적 배포 환경에서는 별도 인증 없이 로컬 사용자로만 동작.
+ * apiKeyStore가 currentUser.userId를 기반으로 localStorage 키를 분리하므로
+ * 기본값으로 'local' 사용자를 제공한다.
  */
-export const useUserStore = create<UserStore>((set) => ({
-  currentUser: null,
-  setCurrentUser: (user) => set({ currentUser: user }),
-}))
+const LOCAL_USER: CurrentUser = {
+  userId: 'local',
+  email: null,
+  name: null,
+  pictureUrl: null,
+}
 
+export const useUserStore = create<UserStore>((set) => ({
+  currentUser: LOCAL_USER,
+  setCurrentUser: (user) => set({ currentUser: user ?? LOCAL_USER }),
+}))

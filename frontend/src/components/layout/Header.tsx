@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { Menu } from '@headlessui/react'
-import { Settings, X, Copy, CalendarDays, LogIn, RotateCcw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreVertical, Moon, Sun, Trash2, HelpCircle } from 'lucide-react'
+import { Settings, X, Copy, CalendarDays, RotateCcw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreVertical, Moon, Sun, Trash2, HelpCircle } from 'lucide-react'
 import { useCalendarStore } from '@/stores/calendarStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useTourStore } from '@/stores/tourStore'
 import { TimeSlotSettings } from '@/components/settings/TimeSlotSettings'
 import { ApiKeySettings } from '@/components/settings/ApiKeySettings'
 import { ScheduleDataSettings } from '@/components/settings/ScheduleDataSettings'
-import { getApiBase } from '@/utils/api'
 import { createSchedule, deleteSchedule, deleteAllSchedules } from '@/services/scheduleService'
 import { useToastStore } from '@/stores/toastStore'
 import { format, addDays, subDays } from 'date-fns'
@@ -70,12 +69,6 @@ export default function Header({
   const isResettingDay = isResettingDayProp ?? internalResettingDay
   const isClearingAll = isClearingAllProp ?? internalClearingAll
   const todosOnSelectedDay = isLifted ? todosOnSelectedDayCount : getTodosByDate(formatDate(selectedDate)).length
-
-  const handleGoogleLogin = () => {
-    const base = getApiBase()
-    const url = base ? `${base}/oauth2/authorization/google` : '/oauth2/authorization/google'
-    window.location.href = url
-  }
 
   // 테마·강조색·배경패턴 적용 (마운트 시 + rehydration/설정 변경 시)
   useEffect(() => {
@@ -548,18 +541,6 @@ className="btn-icon-tap w-8 h-8 sm:w-9 sm:h-9 rounded-neu flex items-center just
             </div>
 
             <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-8 bg-theme-card theme-transition settings-modal-flat">
-              <div className="pb-6 border-b border-theme">
-                <h3 className="text-sm font-semibold text-theme mb-2">계정</h3>
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  className="touch-target w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-neu text-theme text-sm font-medium outline-none focus:outline-none border border-[var(--border-color)] bg-[var(--hover-bg)] hover:bg-[var(--card-bg)]"
-                  title="Google 계정으로 로그인"
-                >
-                  <LogIn className="w-4 h-4" />
-                  Google 로그인
-                </button>
-              </div>
               <TimeSlotSettings />
               <div className="pt-6 border-t border-theme">
                 <ApiKeySettings />

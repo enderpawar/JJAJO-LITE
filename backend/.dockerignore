@@ -1,8 +1,0 @@
-# Docker 빌드 시 제외 (backend/ 기준)
-target/
-.git/
-.gitignore
-*.md
-.env
-.env.*
-!.env.example
