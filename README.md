@@ -1,6 +1,6 @@
 <div align="center">
 
-# 짜조 (JJAJO)
+# 짜조 (JJAJO-LITE)
 
 ### 말만 하면, AI가 일정을 짜줘요
 
@@ -135,7 +135,7 @@ npm run dev
 
 ```bash
 cd frontend
-npm run build      # dist/ 생성 (base: /JJAJO/)
+npm run build      # dist/ 생성 (base: /JJAJO-LITE/)
 npm run preview    # 빌드된 정적 파일 미리보기
 ```
 
@@ -148,10 +148,10 @@ npm run preview    # 빌드된 정적 파일 미리보기
 ### 최초 설정 (1회)
 1. GitHub 저장소 → **Settings → Pages** → Source: **GitHub Actions** 선택
 2. `main`에 푸시하면 워크플로가 실행됨
-3. 배포 URL: `https://<github-username>.github.io/JJAJO/`
+3. 배포 URL: `https://<github-username>.github.io/JJAJO-LITE/`
 
 ### 빌드 설정 메모
-- `vite.config.ts`의 `base` 옵션이 빌드 시 `/JJAJO/`로 설정됨
+- `vite.config.ts`의 `base` 옵션이 빌드 시 `/JJAJO-LITE/`로 설정됨
 - React Router는 `HashRouter` 사용 (`/#/app`) — GH Pages SPA 새로고침 404 회피
 - 안전망으로 `dist/index.html`을 `dist/404.html`로 복사 (워크플로 단계)
 
