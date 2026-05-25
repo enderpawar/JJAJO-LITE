@@ -28,6 +28,7 @@ const MAX_EVENT_ROWS_PER_WEEK = 2
 const ROW_HEIGHT_PX = 22
 /** 이벤트 영역 최대 표시 높이(2행 + 간격), 그 이상은 스크롤 */
 const EVENT_AREA_MAX_HEIGHT_PX = ROW_HEIGHT_PX * MAX_EVENT_ROWS_PER_WEEK + 6
+type EventSegment = { todo: Todo; startCol: number; endCol: number; colorClass: string }
 
 /** 여러 날에 걸친 일정의 주별 세그먼트 (한 주 안에서 startCol~endCol, endCol은 exclusive) */
 function getMultiDaySegmentsForWeek(
@@ -35,13 +36,13 @@ function getMultiDaySegmentsForWeek(
   todos: Todo[],
   month: number,
   year: number
-): { todo: Todo; startCol: number; endCol: number; colorClass: string }[] {
+): EventSegment[] {
   const firstDayStr = formatDate(new Date(year, month, 1))
   const lastDayStr = formatDate(new Date(year, month + 1, 0))
   const multiDay = todos.filter(
     (t) => t.status !== 'cancelled' && t.endDate && t.endDate > t.date && t.endDate >= firstDayStr && t.date <= lastDayStr
   )
-  const out: { todo: Todo; startCol: number; endCol: number; colorClass: string }[] = []
+  const out: EventSegment[] = []
   multiDay.forEach((todo, idx) => {
     const end = todo.endDate!
     let startCol = -1
@@ -65,7 +66,7 @@ function getMultiDaySegmentsForWeek(
   return out
 }
 
-type CellSlot = null | 'multi-continue' | { type: 'single'; todo: Todo; colorClass: string } | { type: 'multi'; segment: { todo: Todo; startCol: number; endCol: number; colorClass: string } }
+type CellSlot = null | 'multi-continue' | { type: 'single'; todo: Todo; colorClass: string } | { type: 'multi'; segment: EventSegment }
 
 /**
  * 주의 날짜 7개와 단일/멀티 일정을 배치 순서(createdAt)대로 한 그리드에 배치한 행 배열 반환.
@@ -74,7 +75,7 @@ type CellSlot = null | 'multi-continue' | { type: 'single'; todo: Todo; colorCla
 function buildWeekEventRows(
   weekDates: Date[],
   getTodosByDate: (dateStr: string) => Todo[],
-  multiSegments: { todo: Todo; startCol: number; endCol: number; colorClass: string }[]
+  multiSegments: EventSegment[]
 ): CellSlot[][] {
   const COLS = 7
   type Item = { kind: 'single'; dayIndex: number; todo: Todo; createdAt: string } | { kind: 'multi'; startCol: number; endCol: number; todo: Todo; colorClass: string; createdAt: string }
@@ -104,8 +105,7 @@ function buildWeekEventRows(
   const grid: CellSlot[][] = []
 
   function findFirstFreeRow(singleCol?: number, multiSpan?: { start: number; end: number }): number {
-    let r = 0
-    while (true) {
+    for (let r = 0; ; r++) {
       if (r >= grid.length) return r
       const row = grid[r]
       if (singleCol !== undefined) {
@@ -122,7 +122,6 @@ function buildWeekEventRows(
         }
         if (free) return r
       }
-      r++
     }
   }
 
@@ -203,7 +202,23 @@ export default function CalendarGrid({ onDateSelect, allowFullHeight, displayMon
 
   const year = monthToShow.getFullYear()
   const month = monthToShow.getMonth()
-  const days = getCalendarDays(year, month, WEEK_STARTS_MONDAY)
+  const days = useMemo(() => getCalendarDays(year, month, WEEK_STARTS_MONDAY), [year, month])
+  const todayStr = formatDate(new Date())
+  const todosByDate = useMemo(() => {
+    const map = new Map<string, Todo[]>()
+    for (const day of days) map.set(formatDate(day), [])
+    const dateKeys = Array.from(map.keys())
+    for (const todo of todos) {
+      const end = todo.endDate || todo.date
+      for (const dateStr of dateKeys) {
+        if (todo.date <= dateStr && dateStr <= end) {
+          map.get(dateStr)!.push(todo)
+        }
+      }
+    }
+    return map
+  }, [days, todos])
+  const getVisibleTodosByDate = (dateStr: string) => todosByDate.get(dateStr) ?? getTodosByDate(dateStr)
 
   const weekRows = useMemo(() => {
     const rows: Date[][] = []
@@ -255,7 +270,7 @@ export default function CalendarGrid({ onDateSelect, allowFullHeight, displayMon
       <div className="flex flex-col gap-3">
         {weekRows.map((weekDates, weekIndex) => {
           const multiSegments = getMultiDaySegmentsForWeek(weekDates, todos, month, year)
-          const allEventRows = buildWeekEventRows(weekDates, getTodosByDate, multiSegments)
+          const allEventRows = buildWeekEventRows(weekDates, getVisibleTodosByDate, multiSegments)
           const rowCount = Math.max(1, allEventRows.length)
           return (
             <div key={`${weekIndex}-${allEventRows.length}`} className="flex flex-col gap-3">
@@ -264,9 +279,9 @@ export default function CalendarGrid({ onDateSelect, allowFullHeight, displayMon
                 {weekDates.map((date) => {
                   const isCurrentMonthDay = date.getMonth() === month
                   const dateStr = formatDate(date)
-                  const allOnDay = getTodosByDate(dateStr).filter((t) => t.status !== 'cancelled')
+                  const allOnDay = getVisibleTodosByDate(dateStr).filter((t) => t.status !== 'cancelled')
                   const isSelected = !selectionDimmed && isSameDay(date, selectedDate)
-                  const isToday = dateStr === formatDate(new Date())
+                  const isToday = dateStr === todayStr
                   const dayOfWeek = date.getDay()
 
                   if (!isCurrentMonthDay) {

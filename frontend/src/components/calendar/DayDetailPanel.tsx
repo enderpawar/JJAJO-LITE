@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, Edit2, Trash2, Check, MoreHorizontal, Clock } from 'lucide-react'
 import { useCalendarStore } from '@/stores/calendarStore'
@@ -135,16 +135,25 @@ export default function DayDetailPanel({ embedded = false, openAddModal = false,
     })
   }
 
-  const todos = getTodosByDate(dateStr)
+  const todos = useMemo(
+    () => allTodos.filter((todo) => {
+      const end = todo.endDate || todo.date
+      return todo.date <= dateStr && dateStr <= end
+    }),
+    [allTodos, dateStr]
+  )
   /** 캘린더 그리드와 동일한 일정별 색상 (날짜 셀 점·블록 색상과 일치) */
-  const eventColorMap = getEventColorMapForDay(dateStr, currentMonth, getTodosByDate, allTodos)
+  const eventColorMap = useMemo(
+    () => getEventColorMapForDay(dateStr, currentMonth, getTodosByDate, allTodos),
+    [dateStr, currentMonth, getTodosByDate, allTodos]
+  )
 
   // 시간별로 정렬
-  const sortedTodos = [...todos].sort((a, b) => {
+  const sortedTodos = useMemo(() => [...todos].sort((a, b) => {
     if (!a.startTime) return 1
     if (!b.startTime) return -1
     return a.startTime.localeCompare(b.startTime)
-  })
+  }), [todos])
   
   /** 완료 토글 (취소된 일정은 제외) */
   const handleToggleComplete = (todo: Todo) => {

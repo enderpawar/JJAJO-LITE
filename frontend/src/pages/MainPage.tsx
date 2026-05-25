@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 
 /** 768: 기존. 1025로 올려 iPad/태블릿(~1024px)에서 캘린더 중앙 정렬(모바일 레이아웃) 사용 */
 const MOBILE_BREAKPOINT = 1025
@@ -25,6 +25,7 @@ import DayDetailPanel from '@/components/calendar/DayDetailPanel'
 import DayDetailBottomSheet from '@/components/calendar/DayDetailBottomSheet'
 import { TopTimeline } from '@/components/calendar/TopTimeline'
 import { VerticalTimeline } from '@/components/calendar/VerticalTimeline'
+import { DailyFocusBar } from '@/components/calendar/DailyFocusBar'
 import MobileSettingsPage from '@/components/layout/MobileSettingsPage'
 import { FocusModeView } from '@/components/calendar/FocusModeView'
 import { cn } from '@/utils/cn'
@@ -66,6 +67,22 @@ export default function MainPage() {
   /** 모바일 월간 캘린더 슬라이드: 드래그 오프셋(px), 0이면 드래그 중 아님 */
   const [calendarDragOffsetPx, setCalendarDragOffsetPx] = useState(0)
   const [calendarIsDragging, setCalendarIsDragging] = useState(false)
+  const selectedDateStr = useMemo(() => formatDate(selectedDate), [selectedDate])
+  const selectedDateTodos = useMemo(
+    () => todos.filter((todo) => {
+      const end = todo.endDate || todo.date
+      return todo.date <= selectedDateStr && selectedDateStr <= end
+    }),
+    [selectedDateStr, todos]
+  )
+  const currentMonthScheduleCount = useMemo(() => {
+    const year = currentMonth.getFullYear()
+    const month = currentMonth.getMonth()
+    return todos.filter((t) => {
+      const d = new Date(t.date + 'T12:00:00')
+      return d.getFullYear() === year && d.getMonth() === month
+    }).length
+  }, [currentMonth, todos])
   /** 슬라이드 스냅 애니메이션 후 월 전환 시 사용. -100=prev, 0=center, 100=next 방향으로 이동 중 */
   const calendarSlideTargetRef = useRef<'prev' | 'next' | null>(null)
   const calendarSlideJustResetRef = useRef(false)
@@ -152,27 +169,6 @@ export default function MainPage() {
     return () => clearTimeout(t)
   }, [isMobile, viewMode, openDaySheet, selectedDate])
 
-  // 모바일에서 날짜 탭 시 일정 시트가 열리면, 해당 주가 시트 위에 보이도록 캘린더 스크롤(배경 블러 없이)
-  useEffect(() => {
-    if (!isMobile || viewMode !== 'month' || !openDaySheet) return
-    const scrollToSelectedWeek = () => {
-      const container = calendarScrollRef.current
-      const dateStr = formatDate(selectedDate)
-      const cell = container?.querySelector(`[data-date="${dateStr}"]`) as HTMLElement | null
-      if (!container || !cell) return
-      const dateGrid = cell.closest('.calendar-date-grid')
-      const weekBlock = dateGrid?.parentElement as HTMLElement | null
-      const targetEl = weekBlock || cell
-      const containerRect = container.getBoundingClientRect()
-      const targetRect = targetEl.getBoundingClientRect()
-      const targetBottom = containerRect.bottom - DAY_SHEET_HEIGHT_PX
-      const targetScrollTop = container.scrollTop + (targetRect.bottom - targetBottom)
-      container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' })
-    }
-    const t = setTimeout(scrollToSelectedWeek, 150)
-    return () => clearTimeout(t)
-  }, [isMobile, viewMode, openDaySheet, selectedDate])
-
   const handleCopyPreviousDay = async () => {
     if (isCopying) return
     const { toCopy, excluded } = copyTodosFromPreviousDay()
@@ -203,10 +199,11 @@ export default function MainPage() {
         )
       )
       const { todos: storeTodos, setTodos: setStoreTodos } = useCalendarStore.getState()
+      const createdByOptimisticId = new Map(toCopy.map((todo, index) => [todo.id, created[index]]))
       setStoreTodos(
         storeTodos.map((t) => {
-          const idx = toCopy.findIndex((c) => c.id === t.id)
-          if (idx >= 0) return { ...created[idx], clientKey: t.id }
+          const createdTodo = createdByOptimisticId.get(t.id)
+          if (createdTodo) return { ...createdTodo, clientKey: t.id }
           return t
         })
       )
@@ -438,7 +435,7 @@ export default function MainPage() {
         isCopying={isCopying}
         isResettingDay={isResettingDay}
         isClearingAll={isClearingAll}
-        todosOnSelectedDayCount={getTodosByDate(formatDate(selectedDate)).length}
+        todosOnSelectedDayCount={selectedDateTodos.length}
       />
 
       {/* 콘텐츠 영역: 월간일 때 [캘린더 | 우측 일정 패널]. 모바일 시 하단 메뉴바 높이만큼 패딩 */}
@@ -527,6 +524,7 @@ export default function MainPage() {
                 }
                 todoPanel={
                   <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
+                    <DailyFocusBar />
                     <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
                       <VerticalTimeline skipNextScrollToTimeRef={skipNextScrollToTimeRef} />
                     </div>
@@ -599,6 +597,7 @@ export default function MainPage() {
                   </div>
                   <div className="w-1/2 h-full min-h-0 flex flex-col shrink-0 overflow-hidden">
                     <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
+                      <DailyFocusBar />
                       <div className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
                         <VerticalTimeline skipNextScrollToTimeRef={skipNextScrollToTimeRef} />
                       </div>
@@ -689,7 +688,7 @@ export default function MainPage() {
         onClose={() => { setShowResetDayConfirm(false); setSelectionDimmed(false) }}
         onConfirm={handleResetDay}
         title="하루 일정 초기화"
-        message={`선택한 날짜(${format(selectedDate, 'M월 d일', { locale: ko })})의 일정 ${getTodosByDate(formatDate(selectedDate)).length}개를 모두 삭제할까요? 되돌릴 수 없어요.`}
+        message={`선택한 날짜(${format(selectedDate, 'M월 d일', { locale: ko })})의 일정 ${selectedDateTodos.length}개를 모두 삭제할까요? 되돌릴 수 없어요.`}
         confirmLabel="전체 삭제"
         danger
       />
@@ -707,16 +706,7 @@ export default function MainPage() {
         onClose={() => { setShowClearMonthConfirm(false); setSelectionDimmed(false) }}
         onConfirm={handleClearMonthSchedules}
         title="월간 일정 비우기"
-        message={(() => {
-          const year = currentMonth.getFullYear()
-          const month = currentMonth.getMonth()
-          const inMonth = (d: string) => {
-            const t = new Date(d + 'T12:00:00')
-            return t.getFullYear() === year && t.getMonth() === month
-          }
-          const count = todos.filter((t) => inMonth(t.date)).length
-          return `${format(currentMonth, 'yyyy년 M월', { locale: ko })} 일정 ${count}개를 모두 삭제할까요? 되돌릴 수 없어요.`
-        })()}
+        message={`${format(currentMonth, 'yyyy년 M월', { locale: ko })} 일정 ${currentMonthScheduleCount}개를 모두 삭제할까요? 되돌릴 수 없어요.`}
         confirmLabel="전체 삭제"
         danger
       />
