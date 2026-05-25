@@ -5,8 +5,8 @@ import { cn } from '@/utils/cn'
 
 const TOAST_DURATION_MS = 2250
 
-/** 하단 네비 바로 위에 토스트가 오도록: nav bottom(20) + nav height(56) + safe area + 간격(8) */
-const TOAST_BOTTOM = 'calc(84px + env(safe-area-inset-bottom))'
+/** 하단 네비 바로 위에 토스트가 오도록: nav height(56) + safe area + 간격(8) */
+const TOAST_BOTTOM = 'calc(64px + env(safe-area-inset-bottom))'
 
 interface ToastItemProps {
   id: number

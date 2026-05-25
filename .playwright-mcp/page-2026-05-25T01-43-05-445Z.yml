@@ -1,0 +1,227 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - img [ref=e9]
+          - generic [ref=e10]:
+            - generic [ref=e11]: 짜조
+            - generic [ref=e12]: 일정을 짜줘
+        - generic [ref=e17]:
+          - group "캘린더 / 할일 보기 전환" [ref=e19]:
+            - generic [ref=e20]:
+              - button "캘린더 보기" [pressed] [ref=e21] [cursor=pointer]: 캘린더
+              - button "할일 보기" [ref=e22] [cursor=pointer]: 할일
+          - button "다크 모드로 전환" [ref=e23] [cursor=pointer]:
+            - img [ref=e24]
+          - button "일정 메뉴" [ref=e27] [cursor=pointer]:
+            - img [ref=e28]
+          - button "사용법 투어 시작" [ref=e32] [cursor=pointer]:
+            - img [ref=e33]
+          - button "설정" [ref=e36] [cursor=pointer]:
+            - img [ref=e37]
+      - generic [ref=e41]:
+        - button "이전 달" [ref=e277] [cursor=pointer]:
+          - img [ref=e43]
+        - generic [ref=e302]: 5월 2026
+        - button "다음 달" [ref=e279] [cursor=pointer]:
+          - img [ref=e47]
+    - main [ref=e70]:
+      - generic [ref=e304]:
+        - generic [ref=e307]:
+          - generic [ref=e311]:
+            - generic [ref=e312]:
+              - generic [ref=e313]: 일
+              - generic [ref=e314]: 월
+              - generic [ref=e315]: 화
+              - generic [ref=e316]: 수
+              - generic [ref=e317]: 목
+              - generic [ref=e318]: 금
+              - generic [ref=e319]: 토
+            - generic [ref=e320]:
+              - generic [ref=e322]:
+                - button "1" [ref=e328] [cursor=pointer]:
+                  - generic [ref=e330]: "1"
+                - button "2" [ref=e331] [cursor=pointer]:
+                  - generic [ref=e333]: "2"
+              - generic [ref=e336]:
+                - button "3" [ref=e337] [cursor=pointer]:
+                  - generic [ref=e339]: "3"
+                - button "4" [ref=e340] [cursor=pointer]:
+                  - generic [ref=e342]: "4"
+                - button "5" [ref=e343] [cursor=pointer]:
+                  - generic [ref=e345]: "5"
+                - button "6" [ref=e346] [cursor=pointer]:
+                  - generic [ref=e348]: "6"
+                - button "7" [ref=e349] [cursor=pointer]:
+                  - generic [ref=e351]: "7"
+                - button "8" [ref=e352] [cursor=pointer]:
+                  - generic [ref=e354]: "8"
+                - button "9" [ref=e355] [cursor=pointer]:
+                  - generic [ref=e357]: "9"
+              - generic [ref=e360]:
+                - button "10" [ref=e361] [cursor=pointer]:
+                  - generic [ref=e363]: "10"
+                - button "11" [ref=e364] [cursor=pointer]:
+                  - generic [ref=e366]: "11"
+                - button "12" [ref=e367] [cursor=pointer]:
+                  - generic [ref=e369]: "12"
+                - button "13" [ref=e370] [cursor=pointer]:
+                  - generic [ref=e372]: "13"
+                - button "14" [ref=e373] [cursor=pointer]:
+                  - generic [ref=e375]: "14"
+                - button "15" [ref=e376] [cursor=pointer]:
+                  - generic [ref=e378]: "15"
+                - button "16" [ref=e379] [cursor=pointer]:
+                  - generic [ref=e381]: "16"
+              - generic [ref=e384]:
+                - button "17" [ref=e385] [cursor=pointer]:
+                  - generic [ref=e387]: "17"
+                - button "18" [ref=e388] [cursor=pointer]:
+                  - generic [ref=e390]: "18"
+                - button "19" [ref=e391] [cursor=pointer]:
+                  - generic [ref=e393]: "19"
+                - button "20" [ref=e394] [cursor=pointer]:
+                  - generic [ref=e396]: "20"
+                - button "21" [ref=e397] [cursor=pointer]:
+                  - generic [ref=e399]: "21"
+                - button "22" [ref=e400] [cursor=pointer]:
+                  - generic [ref=e402]: "22"
+                - button "23" [ref=e403] [cursor=pointer]:
+                  - generic [ref=e405]: "23"
+              - generic [ref=e408]:
+                - button "24" [ref=e409] [cursor=pointer]:
+                  - generic [ref=e411]: "24"
+                - button "오늘" [ref=e412] [cursor=pointer]:
+                  - generic "오늘" [ref=e414]: "25"
+                - button "26" [ref=e415] [cursor=pointer]:
+                  - generic [ref=e417]: "26"
+                - button "27" [ref=e418] [cursor=pointer]:
+                  - generic [ref=e420]: "27"
+                - button "28" [ref=e421] [cursor=pointer]:
+                  - generic [ref=e423]: "28"
+                - button "29" [ref=e424] [cursor=pointer]:
+                  - generic [ref=e426]: "29"
+                - button "30" [ref=e427] [cursor=pointer]:
+                  - generic [ref=e429]: "30"
+              - button "31" [ref=e433] [cursor=pointer]:
+                - generic [ref=e435]: "31"
+          - complementary [ref=e443]:
+            - button "할일 목록 접기" [ref=e444] [cursor=pointer]:
+              - img [ref=e445]
+              - generic [ref=e447]: 접기
+            - generic [ref=e449]:
+              - generic [ref=e451]:
+                - paragraph [ref=e452]: 이 날 일정이 없어요
+                - paragraph [ref=e453]: 아래 버튼으로 추가해 보세요
+                - button "일정 추가" [ref=e454] [cursor=pointer]:
+                  - img [ref=e455]
+                  - text: 일정 추가
+              - button "새 일정 추가" [ref=e457] [cursor=pointer]:
+                - generic [ref=e458]:
+                  - img [ref=e459]
+                  - text: 새 일정 추가
+        - generic [ref=e461]:
+          - generic [ref=e464]:
+            - generic [ref=e465]:
+              - img [ref=e467]
+              - generic [ref=e471]:
+                - generic [ref=e472]:
+                  - generic [ref=e473]: 오늘
+                  - generic [ref=e474]: 아직 일정이 없어요
+                - paragraph [ref=e475]: 빈 시간
+            - generic [ref=e476]:
+              - generic [ref=e477]:
+                - generic [ref=e478]: 남은 일정
+                - generic [ref=e479]: 0개
+              - generic [ref=e481]:
+                - img [ref=e482]
+                - generic [ref=e485]: 0%
+          - generic [ref=e487]:
+            - button "00:00 ~ 10:43 · 이전 시간대 보기 일정 없음 흐른 시간 45%" [ref=e509] [cursor=pointer]:
+              - generic [ref=e489]:
+                - img [ref=e491]
+                - generic [ref=e495]:
+                  - generic [ref=e496]: 00:00 ~ 10:43
+                  - generic [ref=e497]: · 이전 시간대 보기
+                - generic [ref=e498]: 일정 없음
+                - generic [ref=e499]:
+                  - generic [ref=e500]: 흐른 시간
+                  - generic [ref=e503]: 45%
+            - generic "하단 + 버튼으로 일정을 추가할 수 있어요" [ref=e504]:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: 10:00
+                  - generic:
+                    - generic: 10:30
+                - generic:
+                  - generic:
+                    - generic: 11:00
+                  - generic:
+                    - generic: 11:30
+                - generic:
+                  - generic:
+                    - generic: 12:00
+                  - generic:
+                    - generic: 12:30
+                - generic:
+                  - generic:
+                    - generic: 13:00
+                  - generic:
+                    - generic: 13:30
+                - generic:
+                  - generic:
+                    - generic: 14:00
+                  - generic:
+                    - generic: 14:30
+                - generic:
+                  - generic:
+                    - generic: 15:00
+                  - generic:
+                    - generic: 15:30
+                - generic:
+                  - generic:
+                    - generic: 16:00
+                  - generic:
+                    - generic: 16:30
+                - generic:
+                  - generic:
+                    - generic: 17:00
+                  - generic:
+                    - generic: 17:30
+                - generic:
+                  - generic:
+                    - generic: 18:00
+                  - generic:
+                    - generic: 18:30
+                - generic:
+                  - generic:
+                    - generic: 19:00
+                  - generic:
+                    - generic: 19:30
+                - generic:
+                  - generic:
+                    - generic: 20:00
+                  - generic:
+                    - generic: 20:30
+                - generic:
+                  - generic:
+                    - generic: 21:00
+                  - generic:
+                    - generic: 21:30
+                - generic:
+                  - generic:
+                    - generic: 22:00
+                  - generic:
+                    - generic: 22:30
+                - generic:
+                  - generic:
+                    - generic: 23:00
+                  - generic:
+                    - generic: 23:30
+                - generic:
+                  - generic:
+                    - generic: 24:00
+              - generic [ref=e507]: 10:43:05
+  - region "알림"

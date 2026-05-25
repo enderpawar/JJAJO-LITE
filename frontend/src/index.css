@@ -254,7 +254,7 @@ html.main-app-layout body {
 
   /* 모바일 하단 메뉴바 높이만큼 콘텐츠 하단 여백 */
   .pb-bottom-nav {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
   /* 타임라인 등 상하 스크롤: 이 컨테이너가 스크롤되므로 window가 아닌 el.scrollTo 사용 */

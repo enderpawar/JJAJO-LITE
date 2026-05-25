@@ -8,10 +8,31 @@ import { format } from 'date-fns'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Todo } from '../../types/calendar'
 
-interface DragPreview {
-  taskId: string
-  startTime: string
-  endTime: string
+type DragMode = 'move' | 'resize-start' | 'resize-end'
+
+interface ActiveDragState {
+  mode: DragMode
+  task: Todo
+  pointerId: number
+  pointerStartY: number
+  latestClientY: number
+  startScrollTop: number
+  startPixel: number
+  endPixel: number
+  cardEl: HTMLElement
+  previewEl: HTMLElement | null
+  previewStartEl: HTMLElement | null
+  previewEndEl: HTMLElement | null
+  rafId: number | null
+  lastFrameAt: number
+  lastPreviewStart: string
+  lastPreviewEnd: string
+  previousTransform: string
+  previousTop: string
+  previousHeight: string
+  previousZIndex: string
+  previousCursor: string
+  previousBoxShadow: string
 }
 
 /**
@@ -20,6 +41,14 @@ interface DragPreview {
  */
 /** 플랜카드 상·하 여백(px) — 카드가 딱 붙지 않도록 호흡 공간 */
 const PLAN_CARD_GAP = 8
+const TIMELINE_HEIGHT = 2400
+const MIN_BLOCK_HEIGHT = 72
+const AUTO_SCROLL_EDGE_PX = 88
+const AUTO_SCROLL_MAX_PX_PER_SEC = 900
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
 
 /** HH:mm → 당일 0시 기준 분 */
 function timeToMinutes(timeStr: string): number {
@@ -47,7 +76,6 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
   const { addToast } = useToastStore()
   const [currentTime, setCurrentTime] = useState(new Date())
   const [showPastTime, setShowPastTime] = useState(false)
-  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null)
   const [isCardDragging, setCardDragging] = useState(false)
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null)
   const [renameInputValue, setRenameInputValue] = useState('')
@@ -66,6 +94,7 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
   const DOUBLE_TAP_MS = 400
   const DOUBLE_TAP_Y_SLOP = 60
   const pointerIdOnCardRef = useRef<number | null>(null)
+  const activeDragRef = useRef<ActiveDragState | null>(null)
 
   // 모바일: 카드 터치 시점에 즉시 스크롤 방지 (빠른 드래그 시 스크롤이 터치를 가로채는 현상 방지)
   const handlePointerDownOnCard = useCallback((e: React.PointerEvent) => {
@@ -222,6 +251,37 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
     return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
   }, [])
 
+  const syncDragPreview = useCallback((drag: ActiveDragState, startPixel: number, endPixel: number) => {
+    const startTime = pixelToTime(startPixel)
+    const endTime = pixelToTime(endPixel)
+    if (drag.previewEl) drag.previewEl.style.display = 'flex'
+    if (drag.previewStartEl && drag.lastPreviewStart !== startTime) {
+      drag.previewStartEl.textContent = startTime
+      drag.lastPreviewStart = startTime
+    }
+    if (drag.previewEndEl && drag.lastPreviewEnd !== endTime) {
+      drag.previewEndEl.textContent = endTime
+      drag.lastPreviewEnd = endTime
+    }
+  }, [pixelToTime])
+
+  const resetDragDom = useCallback((drag: ActiveDragState) => {
+    if (drag.rafId !== null) cancelAnimationFrame(drag.rafId)
+    drag.cardEl.style.transform = drag.previousTransform
+    drag.cardEl.style.zIndex = drag.previousZIndex
+    drag.cardEl.style.cursor = drag.previousCursor
+    drag.cardEl.style.boxShadow = drag.previousBoxShadow
+    drag.cardEl.style.top = drag.previousTop
+    drag.cardEl.style.height = drag.previousHeight
+    drag.cardEl.classList.remove('task-card-dragging')
+    if (drag.previewEl) drag.previewEl.style.display = 'none'
+    try {
+      drag.cardEl.releasePointerCapture(drag.pointerId)
+    } catch {
+      // Pointer capture may already be gone after pointercancel.
+    }
+  }, [])
+
   const dateStr = useMemo(() => format(selectedDate ?? new Date(), 'yyyy-MM-dd'), [selectedDate])
 
   /** 선택일 기준 일정: 해당 일자에 속하는 것만 (시작일=선택일 또는 선택일이 [시작일, 종료일] 구간 안). 시간이 있으면 해당 시간대에 배치. */
@@ -238,7 +298,6 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
 
   const todayTodos = selectedDateTodos
 
-  const TIMELINE_HEIGHT = 2400
   const timelineHeight = TIMELINE_HEIGHT
   const HOUR_HEIGHT = 100
 
@@ -439,98 +498,184 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
     format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd'),
   [selectedDate])
 
-  const startResize = useCallback(
-    (initialClientY: number, task: Todo, edge: 'start' | 'end') => {
-      if (!task.startTime || !task.endTime) return
+  const getDragPixels = useCallback((drag: ActiveDragState) => {
+    const scrollTop = timelineRef.current?.scrollTop ?? drag.startScrollTop
+    const deltaY = drag.latestClientY - drag.pointerStartY + scrollTop - drag.startScrollTop
+    const duration = drag.endPixel - drag.startPixel
 
-      const initialStartPixel = timeToPixels(task.startTime)
-      const initialEndPixel = timeToPixels(task.endTime)
-      const MIN_BLOCK_HEIGHT = 72
+    if (drag.mode === 'move') {
+      const newStartPixel = clamp(drag.startPixel + deltaY, 0, timelineHeight - duration)
+      return { startPixel: newStartPixel, endPixel: newStartPixel + duration }
+    }
 
-      const handleMove = (ev: MouseEvent | TouchEvent) => {
-        const clientY =
-          ev instanceof MouseEvent ? ev.clientY : ev.touches[0]?.clientY ?? initialClientY
-        const deltaY = clientY - initialClientY
+    if (drag.mode === 'resize-start') {
+      const newStartPixel = clamp(drag.startPixel + deltaY, 0, drag.endPixel - MIN_BLOCK_HEIGHT)
+      return { startPixel: newStartPixel, endPixel: drag.endPixel }
+    }
 
-        let newStartPixel = initialStartPixel
-        let newEndPixel = initialEndPixel
+    const newEndPixel = clamp(drag.endPixel + deltaY, drag.startPixel + MIN_BLOCK_HEIGHT, timelineHeight)
+    return { startPixel: drag.startPixel, endPixel: newEndPixel }
+  }, [timelineHeight])
 
-        if (edge === 'start') {
-          newStartPixel = Math.min(
-            initialEndPixel - MIN_BLOCK_HEIGHT,
-            Math.max(0, initialStartPixel + deltaY)
-          )
-        } else {
-          newEndPixel = Math.max(
-            initialStartPixel + MIN_BLOCK_HEIGHT,
-            Math.min(timelineHeight, initialEndPixel + deltaY)
-          )
-        }
+  const persistDragResult = useCallback((drag: ActiveDragState) => {
+    const { startPixel, endPixel } = getDragPixels(drag)
+    const newStart = pixelToTime(startPixel)
+    const newEnd = pixelToTime(endPixel)
+    const task = drag.task
 
-        setDragPreview({
-          taskId: task.id,
-          startTime: pixelToTime(newStartPixel),
-          endTime: pixelToTime(newEndPixel),
-        })
+    if (pendingReplaceRef.current && pendingReplaceRef.current.tempId === task.id) {
+      const { created } = pendingReplaceRef.current
+      const tempIdToRemove = task.id
+      pendingReplaceRef.current = null
+      updateTodo(tempIdToRemove, { startTime: newStart, endTime: newEnd })
+      setTimeout(() => {
+        deleteTodo(tempIdToRemove)
+        addTodo({ ...created, startTime: newStart, endTime: newEnd })
+        updateSchedule(created.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
+      }, 0)
+      return
+    }
+
+    updateTodo(task.id, { startTime: newStart, endTime: newEnd })
+    if (!task.id.startsWith('opt-')) {
+      updateSchedule(task.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
+    }
+  }, [addTodo, deleteTodo, getDragPixels, pixelToTime, updateTodo])
+
+  const finishActiveDrag = useCallback((commit: boolean) => {
+    const drag = activeDragRef.current
+    if (!drag) return
+    activeDragRef.current = null
+    resetDragDom(drag)
+    setCardDragging(false)
+    pointerIdOnCardRef.current = null
+    timelineRef.current?.classList.remove('timeline-scroll-dragging')
+    if (typeof window !== 'undefined') {
+      window.getSelection?.()?.removeAllRanges?.()
+    }
+    if (commit) persistDragResult(drag)
+    setTimeout(() => {
+      if (!activeDragRef.current) {
+        isDraggingRef.current = false
+        draggingTaskIdRef.current = null
       }
+    }, 100)
+  }, [persistDragResult, resetDragDom])
 
-      const handleUp = (ev: MouseEvent | TouchEvent) => {
-        window.removeEventListener('mousemove', handleMove as any)
-        window.removeEventListener('mouseup', handleUp as any)
-        window.removeEventListener('touchmove', handleMove as any)
-        window.removeEventListener('touchend', handleUp as any)
+  const runDragFrame = useCallback((timestamp: number) => {
+    const drag = activeDragRef.current
+    const scroller = timelineRef.current
+    if (!drag || !scroller) return
 
-        const clientY =
-          ev instanceof MouseEvent ? ev.clientY : (ev as TouchEvent).changedTouches[0]?.clientY ?? initialClientY
-        const deltaY = clientY - initialClientY
+    const dt = drag.lastFrameAt ? Math.min(0.05, (timestamp - drag.lastFrameAt) / 1000) : 0
+    drag.lastFrameAt = timestamp
 
-        let newStartPixel = initialStartPixel
-        let newEndPixel = initialEndPixel
+    const rect = scroller.getBoundingClientRect()
+    let velocity = 0
+    if (drag.latestClientY < rect.top + AUTO_SCROLL_EDGE_PX) {
+      const depth = (rect.top + AUTO_SCROLL_EDGE_PX - drag.latestClientY) / AUTO_SCROLL_EDGE_PX
+      velocity = -AUTO_SCROLL_MAX_PX_PER_SEC * clamp(depth, 0, 1)
+    } else if (drag.latestClientY > rect.bottom - AUTO_SCROLL_EDGE_PX) {
+      const depth = (drag.latestClientY - (rect.bottom - AUTO_SCROLL_EDGE_PX)) / AUTO_SCROLL_EDGE_PX
+      velocity = AUTO_SCROLL_MAX_PX_PER_SEC * clamp(depth, 0, 1)
+    }
+    if (velocity !== 0 && dt > 0) {
+      scroller.scrollTop = clamp(scroller.scrollTop + velocity * dt, 0, scroller.scrollHeight - scroller.clientHeight)
+    }
 
-        if (edge === 'start') {
-          newStartPixel = Math.min(
-            initialEndPixel - MIN_BLOCK_HEIGHT,
-            Math.max(0, initialStartPixel + deltaY)
-          )
-        } else {
-          newEndPixel = Math.max(
-            initialStartPixel + MIN_BLOCK_HEIGHT,
-            Math.min(timelineHeight, initialEndPixel + deltaY)
-          )
-        }
+    const { startPixel, endPixel } = getDragPixels(drag)
+    if (drag.mode === 'move') {
+      const deltaY = startPixel - drag.startPixel
+      drag.cardEl.style.transform = `translate3d(0, ${deltaY}px, 0)`
+    } else {
+      drag.cardEl.style.top = `${startPixel + PLAN_CARD_GAP}px`
+      drag.cardEl.style.height = `${Math.max(44, endPixel - startPixel - PLAN_CARD_GAP * 2)}px`
+    }
+    syncDragPreview(drag, startPixel, endPixel)
+    drag.rafId = requestAnimationFrame(runDragFrame)
+  }, [getDragPixels, syncDragPreview])
 
-        const newStart = pixelToTime(newStartPixel)
-        const newEnd = pixelToTime(newEndPixel)
+  const beginPointerDrag = useCallback((e: React.PointerEvent<HTMLElement>, task: Todo, mode: DragMode) => {
+    if (!task.startTime || !task.endTime || e.button !== 0 || activeDragRef.current) return
+    const target = e.target as HTMLElement
+    if (mode === 'move' && target.closest('button, [role="button"], input')) return
 
-        setDragPreview(null)
+    e.preventDefault()
+    e.stopPropagation()
 
-        if (pendingReplaceRef.current && pendingReplaceRef.current.tempId === task.id) {
-          const { created } = pendingReplaceRef.current
-          const tempIdToRemove = task.id
-          pendingReplaceRef.current = null
+    const cardEl = e.currentTarget.closest('.task-card') as HTMLElement | null
+    if (!cardEl) return
 
-          updateTodo(tempIdToRemove, { startTime: newStart, endTime: newEnd })
-          setTimeout(() => {
-            deleteTodo(tempIdToRemove)
-            addTodo({ ...created, startTime: newStart, endTime: newEnd })
-            updateSchedule(created.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
-          }, 0)
-          return
-        }
+    const startPixel = timeToPixels(task.startTime)
+    const endPixel = timeToPixels(task.endTime)
+    const previewEl = cardEl.querySelector<HTMLElement>('[data-drag-preview]')
+    const previewStartEl = cardEl.querySelector<HTMLElement>('[data-drag-preview-start]')
+    const previewEndEl = cardEl.querySelector<HTMLElement>('[data-drag-preview-end]')
 
-        updateTodo(task.id, { startTime: newStart, endTime: newEnd })
-        if (!task.id.startsWith('opt-')) {
-          updateSchedule(task.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
-        }
-      }
+    try {
+      cardEl.setPointerCapture(e.pointerId)
+    } catch {
+      // Some synthetic/test pointer events may not support capture.
+    }
 
-      window.addEventListener('mousemove', handleMove as any)
-      window.addEventListener('mouseup', handleUp as any)
-      window.addEventListener('touchmove', handleMove as any, { passive: false })
-      window.addEventListener('touchend', handleUp as any)
-    },
-    [timeToPixels, pixelToTime, timelineHeight, updateTodo, deleteTodo, addTodo]
-  )
+    const drag: ActiveDragState = {
+      mode,
+      task,
+      pointerId: e.pointerId,
+      pointerStartY: e.clientY,
+      latestClientY: e.clientY,
+      startScrollTop: timelineRef.current?.scrollTop ?? 0,
+      startPixel,
+      endPixel,
+      cardEl,
+      previewEl,
+      previewStartEl,
+      previewEndEl,
+      rafId: null,
+      lastFrameAt: 0,
+      lastPreviewStart: '',
+      lastPreviewEnd: '',
+      previousTransform: cardEl.style.transform,
+      previousTop: cardEl.style.top,
+      previousHeight: cardEl.style.height,
+      previousZIndex: cardEl.style.zIndex,
+      previousCursor: cardEl.style.cursor,
+      previousBoxShadow: cardEl.style.boxShadow,
+    }
+
+    activeDragRef.current = drag
+    isDraggingRef.current = true
+    draggingTaskIdRef.current = task.id
+    pointerIdOnCardRef.current = e.pointerId
+    setCardDragging(true)
+    timelineRef.current?.classList.add('timeline-scroll-dragging')
+    cardEl.classList.add('task-card-dragging')
+    cardEl.style.zIndex = '100'
+    cardEl.style.cursor = mode === 'resize-start' ? 'n-resize' : mode === 'resize-end' ? 's-resize' : 'grabbing'
+    cardEl.style.boxShadow = '0 0 28px rgba(140, 140, 150, 0.5), 0 0 14px rgba(180, 180, 190, 0.45)'
+    syncDragPreview(drag, startPixel, endPixel)
+    drag.rafId = requestAnimationFrame(runDragFrame)
+  }, [runDragFrame, syncDragPreview, timeToPixels])
+
+  const handlePointerMoveDrag = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const drag = activeDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    e.preventDefault()
+    drag.latestClientY = e.clientY
+  }, [])
+
+  const handlePointerUpDrag = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const drag = activeDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    e.preventDefault()
+    finishActiveDrag(true)
+  }, [finishActiveDrag])
+
+  const handlePointerCancelDrag = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const drag = activeDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    finishActiveDrag(false)
+  }, [finishActiveDrag])
 
   const renderTaskBlock = useCallback((task: Todo) => {
     if (!task.startTime || !task.endTime) return null
@@ -539,15 +684,8 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
     const originalStartPixel = timeToPixels(task.startTime)
     const originalEndPixel = timeToPixels(task.endTime)
 
-    // 기본값: 원본 위치
-    let startPixel = originalStartPixel
-    let endPixel = originalEndPixel
-
-    // 전체 카드 드래그가 아닌, 리사이즈 중일 때만 프리뷰 값을 실제 카드 위치/높이에 반영
-    if (dragPreview && dragPreview.taskId === task.id && !isDraggingRef.current) {
-      startPixel = timeToPixels(dragPreview.startTime)
-      endPixel = timeToPixels(dragPreview.endTime)
-    }
+    const startPixel = originalStartPixel
+    const endPixel = originalEndPixel
 
     const baseHeight = endPixel - startPixel
     const visualTop = startPixel + PLAN_CARD_GAP
@@ -596,76 +734,20 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
         }}
         whileHover={dragReadyProps}
         whileTap={dragReadyProps}
-        drag={isEditingThisTask ? false : 'y'}
-        dragMomentum={false}
-        whileDrag={
-          isEditingThisTask
-            ? undefined
-            : { scale: 1.03, zIndex: 100, cursor: 'grabbing', boxShadow: dragReadyGlow, transition: { duration: 0.15 } }
-        }
         onPointerDown={(e) => {
           if (isEditingThisTask) return
           handlePointerDownOnCard(e)
+          beginPointerDrag(e, task, 'move')
         }}
-        onDragStart={() => {
-          if (isEditingThisTask) return
-          isDraggingRef.current = true
-          draggingTaskIdRef.current = task.id
-          setCardDragging(true)
-        }}
-        onDrag={(_, info) => {
-          if (isEditingThisTask) return
-          const newStartPixel = Math.max(0, Math.min(timelineHeight - (endPixel - startPixel), startPixel + info.offset.y))
-          setDragPreview({
-            taskId: task.id,
-            startTime: pixelToTime(newStartPixel),
-            endTime: pixelToTime(newStartPixel + (endPixel - startPixel)),
-          })
-        }}
-        onDragEnd={(_, info) => {
-          if (isEditingThisTask) return
-          // iOS PWA: 드래그 후 텍스트 선택/강조가 유지되는 WebKit 이슈 해제
-          if (typeof window !== 'undefined') {
-            window.getSelection?.()?.removeAllRanges?.()
-          }
-          setCardDragging(false)
-          pointerIdOnCardRef.current = null
-          timelineRef.current?.classList.remove('timeline-scroll-dragging')
-          setDragPreview(null)
-          let newStartPixel = Math.max(0, Math.min(timelineHeight - (endPixel - startPixel), startPixel + info.offset.y))
-          const newEndPixel = newStartPixel + (endPixel - startPixel)
-          const newStart = pixelToTime(newStartPixel)
-          const newEnd = pixelToTime(newEndPixel)
-
-          if (pendingReplaceRef.current && pendingReplaceRef.current.tempId === task.id) {
-            const { created } = pendingReplaceRef.current
-            const tempIdToRemove = task.id
-            pendingReplaceRef.current = null
-            updateTodo(tempIdToRemove, { startTime: newStart, endTime: newEnd })
-            setTimeout(() => {
-              deleteTodo(tempIdToRemove)
-              addTodo({ ...created, startTime: newStart, endTime: newEnd })
-              updateSchedule(created.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
-            }, 0)
-            setTimeout(() => { isDraggingRef.current = false; draggingTaskIdRef.current = null }, 100)
-            return
-          }
-          if (newStartPixel < 0 || newEndPixel > timelineHeight) {
-            setTimeout(() => { isDraggingRef.current = false; draggingTaskIdRef.current = null }, 100)
-            return
-          }
-          updateTodo(task.id, { startTime: newStart, endTime: newEnd })
-          updateSchedule(task.id, { startTime: newStart, endTime: newEnd }).catch(() => {})
-          setTimeout(() => { isDraggingRef.current = false; draggingTaskIdRef.current = null }, 100)
-        }}
+        onPointerMove={handlePointerMoveDrag}
+        onPointerUp={handlePointerUpDrag}
+        onPointerCancel={handlePointerCancelDrag}
       >
-        {dragPreview && dragPreview.taskId === task.id && (
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-md flex flex-row flex-wrap items-center justify-center gap-x-2 gap-y-1 z-30 rounded-neu px-3 py-2">
-            <span className="text-2xl font-black text-white animate-pulse whitespace-nowrap">{dragPreview.startTime}</span>
+        <div data-drag-preview className="absolute inset-0 bg-black/50 backdrop-blur-md flex-row flex-wrap items-center justify-center gap-x-2 gap-y-1 z-30 rounded-neu px-3 py-2 pointer-events-none" style={{ display: 'none' }}>
+            <span data-drag-preview-start className="text-2xl font-black text-white animate-pulse whitespace-nowrap">{task.startTime}</span>
             <span className="text-xl text-white/70">~</span>
-            <span className="text-2xl font-black text-white animate-pulse whitespace-nowrap">{dragPreview.endTime}</span>
-          </div>
-        )}
+            <span data-drag-preview-end className="text-2xl font-black text-white animate-pulse whitespace-nowrap">{task.endTime}</span>
+        </div>
         {/* 진행 중: 카드 전체를 좌→우로 채워지는 진행률 (모바일에서도 PC와 동일하게 좌→우 채움) */}
         {isCurrent && (
           <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden rounded-[inherit]" style={{ minHeight: 0 }}>
@@ -686,32 +768,12 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
             {/* 상단: 얇은 투명 히트존만 유지 (시간 앞당기기용) */}
             <div
               className="absolute inset-x-0 top-0 h-3 cursor-n-resize touch-none z-20"
-              onMouseDown={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                startResize(e.clientY, task, 'start')
-              }}
-              onTouchStart={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                const touch = e.touches[0]
-                if (touch) startResize(touch.clientY, task, 'start')
-              }}
+              onPointerDown={(e) => beginPointerDrag(e, task, 'resize-start')}
             />
             {/* 하단: 테마와 어울리는 V(chevron) 모양 드래그 핸들 */}
             <div
               className="absolute left-1/2 bottom-1 -translate-x-1/2 z-20"
-              onMouseDown={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                startResize(e.clientY, task, 'end')
-              }}
-              onTouchStart={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                const touch = e.touches[0]
-                if (touch) startResize(touch.clientY, task, 'end')
-              }}
+              onPointerDown={(e) => beginPointerDrag(e, task, 'resize-end')}
             >
               <div
                 className="
@@ -849,7 +911,7 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
         </div>
       </motion.div>
     )
-  }, [timeToPixels, pixelToTime, isSelectedDateToday, currentTimePosition, timelineHeight, updateTodo, dragPreview, editingTodo, renameInputValue, handleSaveRename, performDelete, handleToggleComplete, lastCreatedTodoId, handlePointerDownOnCard])
+  }, [timeToPixels, isSelectedDateToday, currentTimePosition, editingTodo, renameInputValue, handleSaveRename, performDelete, handleToggleComplete, lastCreatedTodoId, handlePointerDownOnCard, beginPointerDrag, handlePointerMoveDrag, handlePointerUpDrag, handlePointerCancelDrag])
 
   return (
     <>

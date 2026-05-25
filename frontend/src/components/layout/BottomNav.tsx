@@ -301,7 +301,7 @@ export default function BottomNav({
     <nav
       className="fixed left-0 right-0 z-40 flex items-stretch theme-transition border-t border-[var(--border-color)] bg-[var(--card-bg)] select-none"
       style={{
-        bottom: 20,
+        bottom: 0,
         paddingBottom: 'env(safe-area-inset-bottom)',
         minHeight: TAB_HEIGHT,
       }}
