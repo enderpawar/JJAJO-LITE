@@ -270,7 +270,10 @@ export function VerticalTimeline({ skipNextScrollToTimeRef }: VerticalTimelinePr
     drag.cardEl.style.transform = drag.previousTransform
     drag.cardEl.style.zIndex = drag.previousZIndex
     drag.cardEl.style.cursor = drag.previousCursor
-    drag.cardEl.style.boxShadow = drag.previousBoxShadow
+    // boxShadow는 pointerDown 시점에 Framer Motion의 whileTap이 이미 인라인으로
+    // 글로우를 발라놓은 상태라 previousBoxShadow를 복원하면 글로우가 박혀버린다.
+    // 인라인 오버라이드를 비워 Framer/CSS가 다시 제어권을 갖게 한다.
+    drag.cardEl.style.boxShadow = ''
     drag.cardEl.style.top = drag.previousTop
     drag.cardEl.style.height = drag.previousHeight
     drag.cardEl.classList.remove('task-card-dragging')

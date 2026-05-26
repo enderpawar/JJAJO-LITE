@@ -252,6 +252,30 @@ html.main-app-layout body {
     height: 0 !important;
   }
 
+  .main-month-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(0, 1fr);
+  }
+
+  .main-month-layout--sidebar-open {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(18rem, 25rem);
+  }
+
+  .main-month-layout--sidebar-closed {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(0, 1fr);
+  }
+
+  @media (max-width: 1535px) {
+    .main-month-layout--sidebar-open {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 42rem) minmax(18rem, 24rem);
+    }
+  }
+
+  @media (max-width: 1279px) {
+    .main-month-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   /* 모바일 하단 메뉴바 높이만큼 콘텐츠 하단 여백 */
   .pb-bottom-nav {
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));

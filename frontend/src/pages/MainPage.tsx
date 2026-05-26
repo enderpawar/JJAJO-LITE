@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
 
-/** 768: 기존. 1025로 올려 iPad/태블릿(~1024px)에서 캘린더 중앙 정렬(모바일 레이아웃) 사용 */
-const MOBILE_BREAKPOINT = 1025
+/** Tablet and smaller landscape widths use the mobile/tablet layout to avoid clipped calendar columns. */
+const MOBILE_BREAKPOINT = 1280
 /** 날짜별 일정 시트 대략 높이(px) — 선택한 주가 시트 위에 보이도록 스크롤할 때 사용 */
 const DAY_SHEET_HEIGHT_PX = 420
 
@@ -546,8 +546,8 @@ export default function MainPage() {
                     <div className="flex-1 flex min-h-0 overflow-hidden theme-transition bg-theme relative">
                       <div
                         className={cn(
-                          'w-full max-w-screen-2xl mx-auto grid min-h-0',
-                          pcTodoSidebarOpen ? 'grid-cols-[400px_42rem_400px]' : 'grid-cols-[1fr_42rem_1fr]'
+                          'w-full max-w-screen-2xl mx-auto grid min-h-0 main-month-layout',
+                          pcTodoSidebarOpen ? 'main-month-layout--sidebar-open' : 'main-month-layout--sidebar-closed'
                         )}
                       >
                         <div className="min-w-0 min-h-0" aria-hidden />
